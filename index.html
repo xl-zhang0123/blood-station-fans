@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <title>抖音平台全国各省份血站粉丝数据</title>
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/echarts/map/js/china.js"></script>
+    <!-- 使用国内可访问的CDN -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: linear-gradient(135deg, #fff5f5 0%, #ffeaea 100%); min-height: 100vh; padding: 20px; }
@@ -42,6 +42,7 @@
         .legend-color { width: 20px; height: 20px; border-radius: 4px; margin-right: 10px; border: 1px solid #ffeaea; }
         @media (max-width: 1200px) { .container { flex-direction: column; height: auto; } .ranking-section { width: 100%; height: auto; } #map-container { height: 600px; } }
         .data-source { text-align: center; color: #888; font-size: 12px; margin-top: 10px; }
+        .loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #dc3545; font-size: 16px; }
     </style>
 </head>
 <body>
@@ -49,7 +50,9 @@
         <div class="map-section">
             <h1 class="main-title">抖音平台全国各省份血站粉丝数据</h1>
             <p class="sub-title">基于全国血站抖音账号粉丝数量的可视化分析 | 数据统计时间：2026年</p>
-            <div id="map-container"></div>
+            <div id="map-container">
+                <div class="loading">正在加载地图数据...</div>
+            </div>
             <div class="data-source">数据来源：抖音平台公开数据整理</div>
         </div>
         <div class="ranking-section">
@@ -67,86 +70,192 @@
             </div>
         </div>
     </div>
+    
     <script>
-        var provinceData = {
-            '安徽': 2514, '北京': 35000, '福建': 153552, '甘肃': 1168, '广东': 93205, '广西': 57558, '贵州': 1585, '海南': 18000,
-            '河北': 2510, '河南': 8288, '黑龙江': 13028, '湖北': 46055, '湖南': 63547, '吉林': 2429, '江苏': 3841, '江西': 1050,
-            '辽宁': 73, '内蒙古': 902, '宁夏': 1450, '青海': 42000, '山东': 58430, '山西': 17379, '陕西': 5734, '上海': 2548,
-            '四川': 15476, '天津': 7646, '西藏': 689, '新疆': 1665, '云南': 2663, '浙江': 195246, '重庆': 2585
-        };
-        
-        function getRating(value) {
-            if (value > 100000) return { level: 'S', class: 'rating-s', color: ['#dc3545', '#ff6b8b'] };
-            if (value > 50000) return { level: 'A', class: 'rating-a', color: ['#e35d6a', '#ff8fa3'] };
-            if (value > 20000) return { level: 'B', class: 'rating-b', color: ['#ea7a8f', '#ffa8ba'] };
-            if (value > 5000) return { level: 'C', class: 'rating-c', color: ['#f297a9', '#ffc1d0'] };
-            return { level: 'D', class: 'rating-d', color: ['#f9c5cf', '#ffdae0'] };
-        }
-        
-        function generateRankingList() {
-            const rankingList = document.getElementById('ranking-list');
-            rankingList.innerHTML = '';
-            const sortedProvinces = Object.entries(provinceData).sort(([, a], [, b]) => b - a).slice(0, 5);
-            sortedProvinces.forEach(([province, fans], index) => {
-                const rating = getRating(fans);
-                const rankItem = document.createElement('div');
-                rankItem.className = 'rank-item';
-                rankItem.onclick = () => highlightProvince(province);
-                rankItem.innerHTML = `<div class="rank-number rank-${index + 1}">${index + 1}</div><div class="province-info"><div class="province-name">${province}</div><div class="fans-count">粉丝量：<span class="fans-number">${fans.toLocaleString()}</span><span class="rating-badge ${rating.class}">${rating.level}级</span></div></div>`;
-                rankingList.appendChild(rankItem);
+        // 加载地图数据的函数
+        function initMap() {
+            // 省份数据
+            var provinceData = {
+                '安徽': 2514, '北京': 35000, '福建': 153552, '甘肃': 1168, '广东': 93205, '广西': 57558, '贵州': 1585, '海南': 18000,
+                '河北': 2510, '河南': 8288, '黑龙江': 13028, '湖北': 46055, '湖南': 63547, '吉林': 2429, '江苏': 3841, '江西': 1050,
+                '辽宁': 73, '内蒙古': 902, '宁夏': 1450, '青海': 42000, '山东': 58430, '山西': 17379, '陕西': 5734, '上海': 2548,
+                '四川': 15476, '天津': 7646, '西藏': 689, '新疆': 1665, '云南': 2663, '浙江': 195246, '重庆': 2585
+            };
+            
+            // 获取评级函数
+            function getRating(value) {
+                if (value > 100000) return { level: 'S', class: 'rating-s', color: ['#dc3545', '#ff6b8b'] };
+                if (value > 50000) return { level: 'A', class: 'rating-a', color: ['#e35d6a', '#ff8fa3'] };
+                if (value > 20000) return { level: 'B', class: 'rating-b', color: ['#ea7a8f', '#ffa8ba'] };
+                if (value > 5000) return { level: 'C', class: 'rating-c', color: ['#f297a9', '#ffc1d0'] };
+                return { level: 'D', class: 'rating-d', color: ['#f9c5cf', '#ffdae0'] };
+            }
+            
+            // 生成TOP5排行榜
+            function generateRankingList() {
+                const rankingList = document.getElementById('ranking-list');
+                rankingList.innerHTML = '';
+                const sortedProvinces = Object.entries(provinceData).sort(([, a], [, b]) => b - a).slice(0, 5);
+                sortedProvinces.forEach(([province, fans], index) => {
+                    const rating = getRating(fans);
+                    const rankItem = document.createElement('div');
+                    rankItem.className = 'rank-item';
+                    rankItem.onclick = () => highlightProvince(province);
+                    rankItem.innerHTML = `<div class="rank-number rank-${index + 1}">${index + 1}</div><div class="province-info"><div class="province-name">${province}</div><div class="fans-count">粉丝量：<span class="fans-number">${fans.toLocaleString()}</span><span class="rating-badge ${rating.class}">${rating.level}级</span></div></div>`;
+                    rankingList.appendChild(rankItem);
+                });
+            }
+            
+            // 初始化图表
+            var chart = echarts.init(document.getElementById('map-container'));
+            
+            // 移除加载提示
+            document.querySelector('.loading').style.display = 'none';
+            
+            // 获取颜色
+            function getColorByValue(value) { 
+                const rating = getRating(value); 
+                return rating.color[0]; 
+            }
+            
+            // 配置项 - 使用内置的中国地图
+            var option = {
+                title: { 
+                    text: '血站粉丝分布热力图', 
+                    left: 'center', 
+                    top: 20, 
+                    textStyle: { 
+                        color: '#dc3545', 
+                        fontSize: 18, 
+                        fontWeight: 'bold' 
+                    } 
+                },
+                tooltip: {
+                    trigger: 'item',
+                    formatter: function(params) {
+                        const value = params.value || 0;
+                        const rating = getRating(value);
+                        return `<div style="font-weight:bold;margin-bottom:5px;color:#dc3545;">${params.name}</div>
+                                <div>粉丝数量：<span style="color:#dc3545;font-weight:bold;">${value.toLocaleString()}</span></div>
+                                <div>评级：<span style="color:${getColorByValue(value)};font-weight:bold;">${rating.level}级</span></div>
+                                <div style="margin-top:8px;font-size:11px;color:#666;">点击右侧排名可高亮该省份</div>`;
+                    },
+                    backgroundColor: 'rgba(255, 255, 255, 0.98)',
+                    borderColor: '#ffeaea',
+                    borderWidth: 1,
+                    textStyle: { 
+                        color: '#333', 
+                        fontSize: 13 
+                    },
+                    padding: 12
+                },
+                visualMap: {
+                    left: 'right',
+                    top: 'bottom',
+                    min: 0,
+                    max: 200000,
+                    text: ['高粉丝量', '低粉丝量'],
+                    textStyle: {
+                        color: '#666'
+                    },
+                    calculable: true,
+                    inRange: {
+                        color: ['#ffdae0', '#ffc1d0', '#ffa8ba', '#ff8fa3', '#dc3545']
+                    },
+                    orient: 'vertical',
+                    borderColor: '#ffeaea',
+                    borderWidth: 1,
+                    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+                    textGap: 10
+                },
+                series: [{
+                    name: '血站粉丝数量',
+                    type: 'map',
+                    map: 'china',
+                    roam: true,
+                    zoom: 1.2,
+                    center: [105, 36],
+                    label: {
+                        show: true,
+                        fontSize: 10,
+                        color: '#333'
+                    },
+                    itemStyle: {
+                        areaColor: '#fff5f5',
+                        borderColor: '#fff',
+                        borderWidth: 1.5,
+                        shadowColor: 'rgba(220, 53, 69, 0.1)',
+                        shadowBlur: 5
+                    },
+                    emphasis: {
+                        label: {
+                            color: '#fff',
+                            fontSize: 12,
+                            fontWeight: 'bold',
+                            backgroundColor: 'rgba(220, 53, 69, 0.7)',
+                            padding: [4, 6],
+                            borderRadius: 4
+                        },
+                        itemStyle: {
+                            areaColor: function(params) {
+                                const value = params.data ? params.data.value : 0;
+                                return getColorByValue(value);
+                            },
+                            borderWidth: 2,
+                            borderColor: '#fff',
+                            shadowColor: 'rgba(220, 53, 69, 0.3)',
+                            shadowBlur: 10
+                        }
+                    },
+                    select: {
+                        itemStyle: {
+                            areaColor: '#ff6b8b',
+                            borderWidth: 2,
+                            borderColor: '#dc3545'
+                        }
+                    },
+                    data: Object.keys(provinceData).map(function(provinceName) {
+                        const value = provinceData[provinceName];
+                        return { 
+                            name: provinceName, 
+                            value: value,
+                            itemStyle: {
+                                color: getColorByValue(value)
+                            }
+                        };
+                    })
+                }]
+            };
+            
+            // 设置配置项
+            chart.setOption(option);
+            
+            // 高亮选中省份
+            function highlightProvince(provinceName) {
+                chart.dispatchAction({
+                    type: 'highlight',
+                    seriesIndex: 0,
+                    name: provinceName
+                });
+                
+                chart.dispatchAction({
+                    type: 'showTip',
+                    seriesIndex: 0,
+                    name: provinceName
+                });
+            }
+            
+            // 初始化排行榜
+            generateRankingList();
+            
+            // 窗口大小变化时重绘
+            window.addEventListener('resize', function() {
+                chart.resize();
             });
         }
         
-        var chart = echarts.init(document.getElementById('map-container'));
-        function getColorByValue(value) { const rating = getRating(value); return rating.color[0]; }
-        function getGradientColor(value) {
-            const rating = getRating(value);
-            return { type: 'linear', x: 0, y: 0, x2: 1, y2: 1, colorStops: [{offset: 0, color: rating.color[0]}, {offset: 1, color: rating.color[1]}] };
-        }
-        
-        var option = {
-            title: { text: '血站粉丝分布热力图', left: 'center', top: 20, textStyle: { color: '#dc3545', fontSize: 18, fontWeight: 'bold' } },
-            tooltip: {
-                trigger: 'item',
-                formatter: function(params) {
-                    const value = params.value || 0;
-                    const rating = getRating(value);
-                    return `<div style="font-weight:bold;margin-bottom:5px;color:#dc3545;">${params.name}</div><div>粉丝数量：<span style="color:#dc3545;font-weight:bold;">${value.toLocaleString()}</span></div><div>评级：<span style="color:${getColorByValue(value)};font-weight:bold;">${rating.level}级</span></div><div style="margin-top:8px;font-size:11px;color:#666;">点击右侧排名可高亮该省份</div>`;
-                },
-                backgroundColor: 'rgba(255, 255, 255, 0.98)', borderColor: '#ffeaea', borderWidth: 1, textStyle: { color: '#333', fontSize: 13 }, padding: 12
-            },
-            visualMap: {
-                left: 'right', top: 'bottom', min: 0, max: 200000, text: ['高粉丝量', '低粉丝量'], textStyle: { color: '#666' },
-                calculable: true, inRange: { color: ['#ffdae0', '#ffc1d0', '#ffa8ba', '#ff8fa3', '#dc3545'] },
-                orient: 'vertical', borderColor: '#ffeaea', borderWidth: 1, backgroundColor: 'rgba(255, 255, 255, 0.8)', textGap: 10
-            },
-            series: [{
-                name: '血站粉丝数量', type: 'map', map: 'china', roam: true, zoom: 1.2, center: [105, 36],
-                label: { show: true, fontSize: 10, color: '#333' },
-                itemStyle: { areaColor: '#fff5f5', borderColor: '#fff', borderWidth: 1.5, shadowColor: 'rgba(220, 53, 69, 0.1)', shadowBlur: 5 },
-                emphasis: {
-                    label: { color: '#fff', fontSize: 12, fontWeight: 'bold', backgroundColor: 'rgba(220, 53, 69, 0.7)', padding: [4, 6], borderRadius: 4 },
-                    itemStyle: {
-                        areaColor: function(params) { const value = params.data ? params.data.value : 0; return getGradientColor(value); },
-                        borderWidth: 2, borderColor: '#fff', shadowColor: 'rgba(220, 53, 69, 0.3)', shadowBlur: 10
-                    }
-                },
-                select: { itemStyle: { areaColor: getGradientColor(100000), borderWidth: 2, borderColor: '#ff6b8b' } },
-                data: Object.keys(provinceData).map(function(provinceName) {
-                    const value = provinceData[provinceName];
-                    return { name: provinceName, value: value, itemStyle: { color: getColorByValue(value) } };
-                })
-            }]
-        };
-        
-        chart.setOption(option);
-        function highlightProvince(provinceName) {
-            chart.dispatchAction({ type: 'highlight', seriesIndex: 0, name: provinceName });
-            chart.dispatchAction({ type: 'showTip', seriesIndex: 0, name: provinceName });
-            chart.dispatchAction({ type: 'select', seriesIndex: 0, name: provinceName });
-        }
-        generateRankingList();
-        window.addEventListener('resize', function() { chart.resize(); });
+        // 页面加载完成后初始化地图
+        document.addEventListener('DOMContentLoaded', initMap);
     </script>
 </body>
 </html>
